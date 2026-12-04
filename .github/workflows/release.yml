@@ -53,6 +53,17 @@ jobs:
             "-p:Version=$env:VERSION" -o dist
           if ($LASTEXITCODE -ne 0) { throw "publish failed" }
 
+      - name: Build installer
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup install failed" }
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          if (-not (Test-Path $iscc)) { $iscc = (Get-Command ISCC.exe).Source }
+          & $iscc "/DAppVersion=$env:VERSION" installer\MacroPedal.iss
+          if ($LASTEXITCODE -ne 0) { throw "installer build failed" }
+          Move-Item "dist\MacroPedal-v$env:VERSION-setup.exe" .
+
       - name: Package
         shell: pwsh
         run: |
@@ -63,7 +74,7 @@ jobs:
       - name: Create release
         shell: pwsh
         run: |
-          $rel = @("v$env:VERSION", "MacroPedal-v$env:VERSION-win-x64.exe", "MacroPedal-v$env:VERSION-win-x64.zip",
+          $rel = @("v$env:VERSION", "MacroPedal-v$env:VERSION-setup.exe", "MacroPedal-v$env:VERSION-win-x64.exe", "MacroPedal-v$env:VERSION-win-x64.zip",
                    "--title", "MacroPedal v$env:VERSION", "--target", $env:GITHUB_SHA, "--generate-notes")
           if ($env:PRERELEASE -eq 'true') { $rel += "--prerelease" }
           if ($env:NOTES.Trim()) { $rel += @("--notes", $env:NOTES.Trim()) }

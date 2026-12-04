@@ -18,6 +18,10 @@ Turn a PXN V9 Gen 2 pedal set (and optionally the PXN shifter) into remappable k
 
 Input is read as raw HID reports (no drivers needed). Pedals: three 16-bit values at report bytes 2–3, 4–5 and 6–7. Shifter: stick X/Y at bytes 5/6, buttons as bits in bytes 1–2 (push-down is byte 1, bit `0x80`).
 
+## Install
+
+Download `MacroPedal-vX.Y.Z-setup.exe` from the [latest release](https://github.com/Glitxhhh/MacroPedal/releases/latest) and run it. It installs to `C:\Program Files\Glitxh\MacroPedal`, adds a Start menu entry (optional desktop shortcut) and an uninstaller. A portable `MacroPedal-vX.Y.Z-win-x64.exe` is also attached to each release.
+
 ## Build
 
 Requires the .NET 9 SDK.
@@ -26,6 +30,8 @@ Requires the .NET 9 SDK.
 dotnet build -c Release
 dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o dist
 ```
+
+To build the installer, install [Inno Setup](https://jrsoftware.org/isinfo.php) and run `ISCC /DAppVersion=0.1.2 installer\MacroPedal.iss` (output: `dist\MacroPedal-v0.1.2-setup.exe`).
 
 `install.ps1` (run as admin) copies `dist\MacroPedal.exe` to `C:\Program Files\Glitxh\MacroPedal` and updates the Start menu shortcut.
 
