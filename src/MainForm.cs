@@ -118,6 +118,9 @@ sealed class MainForm : Form
     readonly TabPage pedalsTab = new("Pedals"), shifterTab = new("Shifter");
     readonly TabControl tabs = new();
     bool exiting, startHidden;
+    readonly Button btnUpdate = new();
+    UpdateInfo? update; bool updating, updateNotified;
+    readonly System.Windows.Forms.Timer updateTimer = new() { Interval = 6 * 60 * 60 * 1000 };
 
     void SetCapturing(bool on) { pedals.Capturing = on; shifter.Capturing = on; }
 
@@ -179,6 +182,14 @@ sealed class MainForm : Form
         var chkHidden = new CheckBox { Text = "Start hidden in tray", Checked = cfg.StartInTray, AutoSize = true, Location = new Point(16, by + 24) };
         chkHidden.CheckedChanged += (_, _) => { cfg.StartInTray = chkHidden.Checked; cfg.Save(); };
         Controls.AddRange(new Control[] { chkTray, chkHidden });
+
+        btnUpdate.SetBounds(344, 528, 208, 38); btnUpdate.Visible = false; btnUpdate.FlatStyle = FlatStyle.Flat;
+        btnUpdate.BackColor = Color.FromArgb(0, 120, 212); btnUpdate.ForeColor = Color.White; btnUpdate.Font = new Font(Font, FontStyle.Bold);
+        btnUpdate.Click += async (_, _) => await InstallUpdate();
+        Controls.Add(btnUpdate);
+        updateTimer.Tick += async (_, _) => await CheckForUpdate();
+        updateTimer.Start();
+        _ = CheckForUpdate();
 
         // tray
         var menu = new ContextMenuStrip();
@@ -278,6 +289,31 @@ sealed class MainForm : Form
         if (pedalsTab.Visible)
             for (int i = 0; i < meters.Count; i++) { meters[i].Value = pedals.Values[i]; meters[i].Down = pedals.IsDown(i); meters[i].Release = pedals.ReleasePoint(i); meters[i].Invalidate(); }
         if (shifterTab.Visible) { pad.Invalidate(); RefreshShifterButtons(); }
+    }
+
+    async Task CheckForUpdate()
+    {
+        if (updating) return;
+        var u = await Updater.CheckAsync();
+        if (u == null || IsDisposed) return;
+        update = u;
+        btnUpdate.Text = $"Update to v{u.Version}"; btnUpdate.Visible = true;
+        if (!updateNotified)
+        {
+            updateNotified = true;
+            tray.BalloonTipTitle = "MacroPedal update available"; tray.BalloonTipText = $"Version {u.Version} is ready to install.";
+            tray.ShowBalloonTip(5000);
+        }
+    }
+
+    async Task InstallUpdate()
+    {
+        if (update == null || updating) return;
+        updating = true; btnUpdate.Enabled = false; btnUpdate.Text = "Downloading…";
+        var err = await Updater.DownloadAndRunAsync(update);
+        if (err == null) { SetEnabled(cfg.Enabled, save: false); exiting = true; Close(); return; }   // installer relaunches us
+        updating = false; btnUpdate.Enabled = true; btnUpdate.Text = $"Update to v{update.Version}";
+        if (err != "Update cancelled.") MessageBox.Show(this, err, "MacroPedal", MessageBoxButtons.OK, MessageBoxIcon.Warning);
     }
 
     void ShowWindow() { Show(); WindowState = FormWindowState.Normal; Activate(); }

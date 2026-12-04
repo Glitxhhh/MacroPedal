@@ -41,3 +41,19 @@ Name: "{autodesktop}\MacroPedal"; Filename: "{app}\MacroPedal.exe"; Tasks: deskt
 
 [Run]
 Filename: "{app}\MacroPedal.exe"; Description: "{cm:LaunchProgram,MacroPedal}"; Flags: nowait postinstall skipifsilent
+; Self-update: the app starts this installer with /SILENT /LAUNCH, so relaunch it (as the normal user) when finished.
+Filename: "{app}\MacroPedal.exe"; Flags: nowait runasoriginaluser; Check: LaunchAfterSilent
+
+[Code]
+function CmdLineParamExists(const Name: String): Boolean;
+var I: Integer;
+begin
+  Result := False;
+  for I := 1 to ParamCount do
+    if CompareText(ParamStr(I), Name) = 0 then Result := True;
+end;
+
+function LaunchAfterSilent: Boolean;
+begin
+  Result := WizardSilent and CmdLineParamExists('/LAUNCH');
+end;
