@@ -2,7 +2,9 @@
 
 Turn a PXN V9 Gen 2 pedal set (and optionally the PXN shifter) into remappable keyboard hotkeys on Windows — e.g. a stream mute button or a bleep key — the same way you'd bind a macro key.
 
-- Per-pedal hotkey (any key or combo, including F13–F24), Tap or Hold mode, and trigger / re-arm thresholds, with live meters.
+- Each pedal works like a physical button: its binding goes down when you push the pedal and comes up when you lift it, so a quick press is a tap and holding the pedal holds the input. No mode toggle.
+- Bind any key or combo (including F13-F24) or a mouse button (left, right, middle, 4, 5), optionally with Ctrl/Shift/Alt. Click the binding box, then press the key or click the mouse button inside it.
+- Per-pedal actuation point and rapid trigger, with live meters. With rapid trigger on, lifting the pedal by that many percent off its deepest point releases, and pushing it back in by the same amount presses again, without having to return to the actuation point. Set it to 0 to release only below the actuation point.
 - Shifter tab (appears only when a shifter is detected): record each gear's stick position and bind a hotkey to it. Reverse is told apart from 6th by the stick's push-down. The Lo/Hi and P buttons are learnable.
 - One master on/off toggle (window or tray). Closing to the tray is optional; there is no autostart.
 - When the pedals are plugged into a wheel instead of the PC, they are simply not seen, so nothing fires.

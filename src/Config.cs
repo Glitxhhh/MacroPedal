@@ -6,10 +6,15 @@ public class PedalCfg
 {
     public string Name { get; set; } = "Pedal";
     public int Offset { get; set; }            // byte offset of the uint16 value in the HID report
-    public string Keys { get; set; } = "";     // e.g. "Ctrl+Shift+F13"; empty = unbound
-    public string Mode { get; set; } = "Tap";  // Tap | Hold
-    public int PressPct { get; set; } = 40;
-    public int ReleasePct { get; set; } = 20;
+    public string Keys { get; set; } = "";     // e.g. "Ctrl+Shift+F13" or "MouseLeft"; held for as long as the pedal is down. Empty = unbound
+    public int PressPct { get; set; } = 40;    // actuation point: the pedal must be past this to press
+    public int RapidPct { get; set; } = 10;    // rapid trigger: lifting this far off the deepest point releases, pushing this far back in re-presses; 0 = off
+
+    /// <summary>Mouse buttons usable in a binding, as (name, virtual-key). Native.SendKey turns these VKs into mouse input.</summary>
+    public static readonly (string Name, int Vk)[] MouseButtons =
+    {
+        ("MouseLeft", 0x01), ("MouseRight", 0x02), ("MouseMiddle", 0x04), ("Mouse4", 0x05), ("Mouse5", 0x06),
+    };
 
     /// <summary>Parse "Ctrl+Shift+F13" into virtual-key codes (modifiers first). Empty if unbound/invalid.</summary>
     public static int[] ParseKeys(string spec)
@@ -23,6 +28,8 @@ public class PedalCfg
                 case "ctrl": vks.Add(0x11); break;
                 case "shift": vks.Add(0x10); break;
                 case "alt": vks.Add(0x12); break;
+                case var m when MouseButtons.Any(b => b.Name.Equals(m, StringComparison.OrdinalIgnoreCase)):
+                    vks.Add(MouseButtons.First(b => b.Name.Equals(m, StringComparison.OrdinalIgnoreCase)).Vk); break;
                 default:
                     if (Enum.TryParse<Keys>(part, true, out var k)) vks.Add((int)k); else return Array.Empty<int>();
                     break;

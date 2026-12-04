@@ -2,7 +2,7 @@ using System.Drawing.Drawing2D;
 
 namespace MacroPedal;
 
-/// <summary>Textbox that records the next key combo pressed while focused.</summary>
+/// <summary>Textbox that records the next key combo or mouse button pressed while focused.</summary>
 sealed class HotkeyBox : TextBox
 {
     public event Action<string>? HotkeyChanged;
@@ -15,21 +15,47 @@ sealed class HotkeyBox : TextBox
     protected override void OnEnter(EventArgs e) { base.OnEnter(e); CaptureStateChanged?.Invoke(true); }
     protected override void OnLeave(EventArgs e) { base.OnLeave(e); CaptureStateChanged?.Invoke(false); }
 
+    protected override void WndProc(ref Message m)
+    {
+        const int WM_LBUTTONDOWN = 0x201, WM_RBUTTONDOWN = 0x204, WM_MBUTTONDOWN = 0x207, WM_XBUTTONDOWN = 0x20B, WM_CONTEXTMENU = 0x7B;
+        if (m.Msg == WM_CONTEXTMENU) return;
+        // The click that focuses the box only arms it; a click while it is already focused is recorded.
+        if (Focused && m.Msg is WM_LBUTTONDOWN or WM_RBUTTONDOWN or WM_MBUTTONDOWN or WM_XBUTTONDOWN)
+        {
+            string btn = m.Msg switch
+            {
+                WM_LBUTTONDOWN => "MouseLeft",
+                WM_RBUTTONDOWN => "MouseRight",
+                WM_MBUTTONDOWN => "MouseMiddle",
+                _ => ((m.WParam.ToInt64() >> 16) & 0xFFFF) == 1 ? "Mouse4" : "Mouse5",
+            };
+            Record(Control.ModifierKeys, btn);
+            if (m.Msg == WM_XBUTTONDOWN) m.Result = (IntPtr)1;
+            return;
+        }
+        base.WndProc(ref m);
+    }
+
+    void Record(Keys mods, string main)
+    {
+        var parts = new List<string>();
+        if ((mods & Keys.Control) != 0) parts.Add("Ctrl");
+        if ((mods & Keys.Shift) != 0) parts.Add("Shift");
+        if ((mods & Keys.Alt) != 0) parts.Add("Alt");
+        parts.Add(main);
+        var spec = string.Join("+", parts);
+        Text = spec;
+        HotkeyChanged?.Invoke(spec);
+        Parent?.Focus();
+    }
+
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
     {
         if (!Focused) return base.ProcessCmdKey(ref msg, keyData);
         var main = keyData & Keys.KeyCode;
         if (main is Keys.ControlKey or Keys.ShiftKey or Keys.Menu or Keys.LWin or Keys.RWin) return true;
         if (main == Keys.Escape && (keyData & Keys.Modifiers) == 0) { Parent?.Focus(); return true; } // Esc = cancel
-        var parts = new List<string>();
-        if ((keyData & Keys.Control) != 0) parts.Add("Ctrl");
-        if ((keyData & Keys.Shift) != 0) parts.Add("Shift");
-        if ((keyData & Keys.Alt) != 0) parts.Add("Alt");
-        parts.Add(main.ToString());
-        var spec = string.Join("+", parts);
-        Text = spec;
-        HotkeyChanged?.Invoke(spec);
-        Parent?.Focus();
+        Record(keyData, main.ToString());
         return true;
     }
 }
@@ -107,7 +133,7 @@ sealed class MainForm : Form
         btnToggle.Appearance = Appearance.Button; btnToggle.TextAlign = ContentAlignment.MiddleCenter;
         btnToggle.SetBounds(360, 10, 184, 34); btnToggle.FlatStyle = FlatStyle.Flat; btnToggle.Font = new Font(Font.FontFamily, 10f, FontStyle.Bold);
         btnToggle.CheckedChanged += (_, _) => SetEnabled(btnToggle.Checked);
-        var hint = new Label { Text = "Click a hotkey box, then press the combo you want (Esc cancels).", AutoSize = false, ForeColor = Color.DimGray };
+        var hint = new Label { Text = "Click a binding box, then press a key combo or click a mouse button in it (Esc cancels).", AutoSize = false, ForeColor = Color.DimGray };
         hint.SetBounds(16, 52, 528, 20);
         Controls.AddRange(new Control[] { lblStatus, btnToggle, hint });
 
@@ -202,26 +228,27 @@ sealed class MainForm : Form
         var gb = new GroupBox { Text = $"Pedal {i + 1}", Bounds = new Rectangle(4, y, 528, 104) };
         var name = new TextBox { Text = p.Name, Bounds = new Rectangle(12, 22, 130, 24) };
         name.TextChanged += (_, _) => { p.Name = name.Text; cfg.Save(); };
-        var hk = new HotkeyBox { Bounds = new Rectangle(150, 22, 200, 24) };
+        var hk = new HotkeyBox { Bounds = new Rectangle(150, 22, 306, 24) };
         hk.SetKeys(p.Keys);
         hk.HotkeyChanged += s => { p.Keys = s; cfg.Save(); };
         hk.CaptureStateChanged = SetCapturing;
-        var clear = new Button { Text = "Clear", Bounds = new Rectangle(356, 21, 52, 26) };
+        var clear = new Button { Text = "Clear", Bounds = new Rectangle(464, 21, 52, 26) };
         clear.Click += (_, _) => { p.Keys = ""; hk.SetKeys(""); cfg.Save(); };
-        var mode = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Bounds = new Rectangle(418, 22, 100, 24) };
-        mode.Items.AddRange(new object[] { "Tap", "Hold" }); mode.SelectedItem = p.Mode;
-        mode.SelectedIndexChanged += (_, _) => { p.Mode = (string)mode.SelectedItem!; cfg.Save(); };
 
-        var meter = new Meter { Bounds = new Rectangle(12, 54, 504, 22), Press = p.PressPct, Release = p.ReleasePct };
+        var meter = new Meter { Bounds = new Rectangle(12, 54, 504, 22), Press = p.PressPct, Release = p.PressPct };
         meters.Add(meter);
 
-        var l1 = new Label { Text = "Trigger at %", AutoSize = true, Location = new Point(12, 82) };
-        var press = new NumericUpDown { Minimum = 5, Maximum = 100, Value = p.PressPct, Bounds = new Rectangle(90, 78, 56, 22) };
-        var l2 = new Label { Text = "Re-arm below %", AutoSize = true, Location = new Point(170, 82) };
-        var rel = new NumericUpDown { Minimum = 0, Maximum = 95, Value = p.ReleasePct, Bounds = new Rectangle(266, 78, 56, 22) };
-        press.ValueChanged += (_, _) => { p.PressPct = (int)press.Value; meter.Press = p.PressPct; if (rel.Value >= press.Value) rel.Value = press.Value - 1; cfg.Save(); };
-        rel.ValueChanged += (_, _) => { p.ReleasePct = (int)rel.Value; meter.Release = p.ReleasePct; cfg.Save(); };
-        gb.Controls.AddRange(new Control[] { name, hk, clear, mode, meter, l1, press, l2, rel });
+        var l1 = new Label { Text = "Actuation %", AutoSize = true, Location = new Point(12, 82) };
+        var press = new NumericUpDown { Minimum = 5, Maximum = 95, Value = Math.Clamp(p.PressPct, 5, 95), Bounds = new Rectangle(90, 78, 56, 22) };
+        var l2 = new Label { Text = "Rapid trigger %", AutoSize = true, Location = new Point(170, 82) };
+        var rapid = new NumericUpDown { Minimum = 0, Maximum = 50, Value = Math.Clamp(p.RapidPct, 0, 50), Bounds = new Rectangle(266, 78, 56, 22) };
+        var l3 = new Label { Text = "(0 = off)", AutoSize = true, ForeColor = Color.DimGray, Location = new Point(326, 82) };
+        press.ValueChanged += (_, _) => { p.PressPct = (int)press.Value; meter.Press = p.PressPct; cfg.Save(); };
+        rapid.ValueChanged += (_, _) => { p.RapidPct = (int)rapid.Value; cfg.Save(); };
+        var tips = new ToolTip();
+        tips.SetToolTip(press, "How far the pedal must be pushed before the binding goes down.");
+        tips.SetToolTip(rapid, "Lifting this far off the deepest point releases; pushing this far back in presses again,\nwithout returning to the actuation point. 0 = release only below the actuation point.");
+        gb.Controls.AddRange(new Control[] { name, hk, clear, meter, l1, press, l2, rapid, l3 });
         pedalsTab.Controls.Add(gb);
     }
 
@@ -249,7 +276,7 @@ sealed class MainForm : Form
         lblStatus.ForeColor = pedals.Connected || shifter.Connected ? Color.FromArgb(46, 160, 67) : Color.DimGray;
         if (!Visible) return;
         if (pedalsTab.Visible)
-            for (int i = 0; i < meters.Count; i++) { meters[i].Value = pedals.Values[i]; meters[i].Down = pedals.IsDown(i); meters[i].Invalidate(); }
+            for (int i = 0; i < meters.Count; i++) { meters[i].Value = pedals.Values[i]; meters[i].Down = pedals.IsDown(i); meters[i].Release = pedals.ReleasePoint(i); meters[i].Invalidate(); }
         if (shifterTab.Visible) { pad.Invalidate(); RefreshShifterButtons(); }
     }
 

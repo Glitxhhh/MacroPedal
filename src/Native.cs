@@ -3,7 +3,7 @@ using Microsoft.Win32.SafeHandles;
 
 namespace MacroPedal;
 
-/// <summary>Raw HID access (SetupAPI + hid.dll) and keyboard injection (SendInput).</summary>
+/// <summary>Raw HID access (SetupAPI + hid.dll) and keyboard/mouse injection (SendInput).</summary>
 static class Native
 {
     // ---------- HID ----------
@@ -107,12 +107,27 @@ static class Native
 
     static readonly HashSet<int> Extended = new() { 0x2D, 0x2E, 0x24, 0x23, 0x21, 0x22, 0x25, 0x26, 0x27, 0x28, 0x5B, 0x2C };
 
+    /// <summary>Press or release a virtual key. VK_LBUTTON/RBUTTON/MBUTTON/XBUTTON1/XBUTTON2 are sent as mouse button input.</summary>
     public static void SendKey(int vk, bool up)
     {
+        if (vk is 0x01 or 0x02 or 0x04 or 0x05 or 0x06) { SendMouseButton(vk, up); return; }
         var i = new INPUT { type = 1 };
         i.u.ki.wVk = (ushort)vk;
         i.u.ki.wScan = (ushort)MapVirtualKeyW((uint)vk, 0);
         i.u.ki.dwFlags = (up ? 2u : 0u) | (Extended.Contains(vk) ? 1u : 0u);
+        SendInput(1, new[] { i }, Marshal.SizeOf<INPUT>());
+    }
+
+    static void SendMouseButton(int vk, bool up)
+    {
+        var i = new INPUT { type = 0 };
+        switch (vk)
+        {
+            case 0x01: i.u.mi.dwFlags = up ? 0x0004u : 0x0002u; break;   // MOUSEEVENTF_LEFTUP / LEFTDOWN
+            case 0x02: i.u.mi.dwFlags = up ? 0x0010u : 0x0008u; break;   // RIGHTUP / RIGHTDOWN
+            case 0x04: i.u.mi.dwFlags = up ? 0x0040u : 0x0020u; break;   // MIDDLEUP / MIDDLEDOWN
+            default: i.u.mi.dwFlags = up ? 0x0100u : 0x0080u; i.u.mi.mouseData = vk == 0x05 ? 1u : 2u; break; // XUP / XDOWN, XBUTTON1/2
+        }
         SendInput(1, new[] { i }, Marshal.SizeOf<INPUT>());
     }
 }
