@@ -36,6 +36,7 @@ jobs:
           if ($env:VERSION -notmatch '^\d+\.\d+\.\d+$') { throw "Version must look like 1.2.3 (got '$env:VERSION')" }
           gh release view "v$env:VERSION" --repo $env:GITHUB_REPOSITORY *> $null
           if ($LASTEXITCODE -eq 0) { throw "Release v$env:VERSION already exists" }
+          exit 0   # 'release not found' leaves a non-zero $LASTEXITCODE, which would otherwise fail this step
 
       - uses: actions/checkout@v4
 
