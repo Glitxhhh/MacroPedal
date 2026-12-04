@@ -30,3 +30,13 @@ dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=
 Settings live in `%APPDATA%\Glitxh\MacroPedal\config.json`.
 
 `prototype/` holds the original Python probes used to work out the report layouts.
+
+## Contributing
+
+Feature ideas and bug reports are welcome in [Issues](https://github.com/Glitxhhh/MacroPedal/issues).
+
+Only the PXN V9 Gen 2 pedals and PXN shifter are supported right now. If you have other pedals, shifters, wheels or button boxes, pull requests adding support for them are welcome. Include the device's USB VID/PID and its HID report layout (a probe script in `prototype/` is a good place to start), and add it to the Hardware table above.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
