@@ -1,0 +1,32 @@
+# MacroPedal
+
+Turn a PXN V9 Gen 2 pedal set (and optionally the PXN shifter) into remappable keyboard hotkeys on Windows — e.g. a stream mute button or a bleep key — the same way you'd bind a macro key.
+
+- Per-pedal hotkey (any key or combo, including F13–F24), Tap or Hold mode, and trigger / re-arm thresholds, with live meters.
+- Shifter tab (appears only when a shifter is detected): record each gear's stick position and bind a hotkey to it. Reverse is told apart from 6th by the stick's push-down. The Lo/Hi and P buttons are learnable.
+- One master on/off toggle (window or tray). Closing to the tray is optional; there is no autostart.
+- When the pedals are plugged into a wheel instead of the PC, they are simply not seen, so nothing fires.
+
+## Hardware
+
+| Device | USB ID |
+|---|---|
+| PXN V9 Gen 2 pedals | `VID_36E6 PID_4001` |
+| PXN shifter | `VID_11FF PID_B772` |
+
+Input is read as raw HID reports (no drivers needed). Pedals: three 16-bit values at report bytes 2–3, 4–5 and 6–7. Shifter: stick X/Y at bytes 5/6, buttons as bits in bytes 1–2 (push-down is byte 1, bit `0x80`).
+
+## Build
+
+Requires the .NET 9 SDK.
+
+```powershell
+dotnet build -c Release
+dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o dist
+```
+
+`install.ps1` (run as admin) copies `dist\MacroPedal.exe` to `C:\Program Files\Glitxh\MacroPedal` and updates the Start menu shortcut.
+
+Settings live in `%APPDATA%\Glitxh\MacroPedal\config.json`.
+
+`prototype/` holds the original Python probes used to work out the report layouts.

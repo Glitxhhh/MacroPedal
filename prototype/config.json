@@ -1,0 +1,26 @@
+{
+  "_help": "keys: 'F13', 'ctrl+shift+m', 'ctrl+alt+b'... mode 'tap' = press+release on pedal down; 'hold' = key held while pedal is down. press_pct/release_pct give hysteresis.",
+  "pedals": {
+    "A": {
+      "offset": 2,
+      "keys": "F13",
+      "mode": "tap",
+      "press_pct": 40,
+      "release_pct": 20
+    },
+    "B": {
+      "offset": 4,
+      "keys": "F14",
+      "mode": "tap",
+      "press_pct": 40,
+      "release_pct": 20
+    },
+    "C": {
+      "offset": 6,
+      "keys": "F15",
+      "mode": "tap",
+      "press_pct": 40,
+      "release_pct": 20
+    }
+  }
+}
