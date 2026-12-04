@@ -1,0 +1,69 @@
+name: Release
+
+# Manual only: run it from the Actions tab (or `gh workflow run release.yml -f version=1.0.0`).
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version number, e.g. 1.0.0 (the release tag will be v1.0.0)'
+        required: true
+        type: string
+      prerelease:
+        description: 'Mark as a pre-release'
+        required: false
+        default: false
+        type: boolean
+      notes:
+        description: 'Release notes (optional; the list of changes since the last release is added automatically)'
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    env:
+      VERSION: ${{ inputs.version }}
+      NOTES: ${{ inputs.notes }}
+      PRERELEASE: ${{ inputs.prerelease }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Validate version
+        shell: pwsh
+        run: |
+          if ($env:VERSION -notmatch '^\d+\.\d+\.\d+$') { throw "Version must look like 1.2.3 (got '$env:VERSION')" }
+          gh release view "v$env:VERSION" --repo $env:GITHUB_REPOSITORY *> $null
+          if ($LASTEXITCODE -eq 0) { throw "Release v$env:VERSION already exists" }
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 9.0.x
+
+      - name: Publish single-file exe
+        shell: pwsh
+        run: |
+          dotnet publish -c Release -r win-x64 --self-contained true `
+            -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true `
+            -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none `
+            "-p:Version=$env:VERSION" -o dist
+          if ($LASTEXITCODE -ne 0) { throw "publish failed" }
+
+      - name: Package
+        shell: pwsh
+        run: |
+          Copy-Item install.ps1 dist\
+          Compress-Archive -Path dist\MacroPedal.exe, dist\install.ps1 -DestinationPath "MacroPedal-v$env:VERSION-win-x64.zip"
+          Copy-Item dist\MacroPedal.exe "MacroPedal-v$env:VERSION-win-x64.exe"
+
+      - name: Create release
+        shell: pwsh
+        run: |
+          $rel = @("v$env:VERSION", "MacroPedal-v$env:VERSION-win-x64.exe", "MacroPedal-v$env:VERSION-win-x64.zip",
+                   "--title", "MacroPedal v$env:VERSION", "--target", $env:GITHUB_SHA, "--generate-notes")
+          if ($env:PRERELEASE -eq 'true') { $rel += "--prerelease" }
+          if ($env:NOTES.Trim()) { $rel += @("--notes", $env:NOTES.Trim()) }
+          gh release create @rel
